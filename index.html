@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Family Finance Planner</title>
+                  <link rel="stylesheet" href="./styles.css?v=20260801-11" />
+  </head>
+  <body>
+    <div id="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">FF</div>
+          <div>
+            <p class="brand-label">Family Finance</p>
+            <h1>家計プランナー</h1>
+          </div>
+        </div>
+        <nav class="nav" aria-label="Main">
+          <button class="nav-button active" data-view="dashboard">概要</button>
+          <button class="nav-button" data-view="actual">実績入力</button>
+          <button class="nav-button" data-view="monthly">月次</button>
+          <button class="nav-button" data-view="annual">年間</button>
+          <button class="nav-button" data-view="budget">予算入力</button>
+          <button class="nav-button" data-view="life">ライフプランニング</button>
+        </nav>
+        <div class="sidebar-note">
+          <span>保存先</span>
+          <strong>このブラウザ内</strong>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">family budget planner</p>
+            <h2 id="view-title">概要</h2>
+            <p id="current-period-label" class="period-label"></p>
+          </div>
+          <div class="topbar-actions">
+            <select id="year-select" aria-label="対象年"></select>
+            <button id="add-year-button" class="ghost-button" type="button">年を追加</button>
+            <select id="month-select" aria-label="対象月"></select>
+            <select id="period-mode-select" aria-label="表示期間">
+              <option value="single">単月</option>
+              <option value="cumulative">年初から選択月</option>
+            </select>
+            <button id="export-data-button" class="ghost-button" type="button">書き出し</button>
+            <button id="import-data-button" class="ghost-button" type="button">読み込み</button>
+            <input id="import-data-input" type="file" accept="application/json,.json" hidden />
+            <button id="restore-backup-button" class="ghost-button" type="button">復元</button>
+            <button id="reset-button" class="ghost-button" type="button">初期値に戻す</button>
+          </div>
+        </header>
+
+        <section id="dashboard-view" class="view active-view">
+          <div class="metric-grid">
+            <article class="metric">
+              <p>今月の残高</p>
+              <strong id="metric-month-balance">0</strong>
+              <span id="metric-month-caption"></span>
+            </article>
+            <article class="metric">
+              <p>年間見込み</p>
+              <strong id="metric-year-balance">0</strong>
+              <span>選択月までの実績 + 残り予定</span>
+            </article>
+            <article class="metric">
+              <p>年間予算の残り</p>
+              <strong id="metric-annual-left">0</strong>
+              <span id="metric-annual-caption"></span>
+            </article>
+            <article class="metric">
+              <p>月の評価</p>
+              <strong id="metric-score">未判定</strong>
+              <span>実績収支と予算の黒字・赤字で判定</span>
+            </article>
+          </div>
+
+          <div class="content-grid">
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>今月の内訳</h3>
+              </div>
+              <div id="dashboard-breakdown" class="breakdown"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>年間予算の進捗</h3>
+              </div>
+              <div id="annual-category-bars" class="bar-list"></div>
+            </section>
+          </div>
+
+          <section class="panel monthly-progress-panel">
+            <div class="panel-heading">
+              <h3>月次予算の進捗</h3>
+              <select id="monthly-progress-axis" class="cell-input chart-axis" aria-label="月次進捗の軸">
+                <option value="type">収支区分</option>
+                <option value="category">カテゴリ</option>
+                <option value="name">項目</option>
+              </select>
+            </div>
+            <div id="monthly-progress-bars" class="bar-list"></div>
+          </section>
+
+          <section class="panel reward-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>ご褒美ルーレット</h3>
+                <p class="panel-caption">実績の収入から実績の支出・貯蓄を引いた「実績収支」で5段階を判定します。</p>
+              </div>
+              <div class="reward-status-actions">
+                <div class="reward-control-group">
+                  <span>月次</span>
+                  <button id="monthly-reward-start" class="primary-button compact-command" type="button">スタート</button>
+                </div>
+                <div class="reward-control-group">
+                  <span>年間</span>
+                  <button id="annual-reward-start" class="primary-button compact-command" type="button">スタート</button>
+                </div>
+              </div>
+            </div>
+            <div id="reward-status" class="reward-status-grid"></div>
+            <div class="reward-settings-heading">
+              <div>
+                <h4>ご褒美設定</h4>
+                <p id="reward-settings-caption" class="panel-caption">1段階目が最も良い評価です。上位3段階だけご褒美を設定できます。</p>
+                <label class="reward-income-mode">収入超過の扱い
+                  <select id="reward-income-mode" class="cell-input">
+                    <option value="exclude">判定に含めない</option>
+                    <option value="include">判定に含める</option>
+                  </select>
+                </label>
+              </div>
+              <div class="tab-row reward-scope-tabs" role="tablist" aria-label="ご褒美設定の対象">
+                <button class="tab-button active" data-reward-scope="monthly" type="button">月次</button>
+                <button class="tab-button" data-reward-scope="annual" type="button">年間</button>
+              </div>
+            </div>
+            <div id="reward-levels" class="reward-levels"></div>
+            <div id="reward-last-result" class="reward-last-result" aria-live="polite"></div>
+          </section>
+        </section>
+
+        <div id="reward-modal" class="reward-modal" hidden>
+          <div class="reward-modal-backdrop" data-reward-modal-close="true"></div>
+          <section class="reward-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="reward-modal-title">
+            <button id="reward-modal-close" class="reward-modal-close" type="button" aria-label="閉じる">×</button>
+            <p id="reward-modal-kicker" class="reward-modal-kicker">ご褒美ルーレット</p>
+            <h3 id="reward-modal-title">スタートを押してください</h3>
+              <div class="reward-wheel-stage">
+                <span class="reward-wheel-pointer">▼</span>
+                <div id="reward-wheel" class="reward-wheel">
+                  <div id="reward-wheel-segments" class="reward-wheel-segments"></div>
+                </div>
+            </div>
+            <p id="reward-modal-message" class="reward-modal-message">候補を順番に表示します。</p>
+            <button id="reward-modal-stop" class="primary-button reward-modal-stop" type="button">ストップ</button>
+            <div id="reward-modal-result" class="reward-modal-result" hidden>
+              <span>今回のご褒美は</span>
+              <strong id="reward-modal-result-text"></strong>
+              <small id="reward-modal-result-detail"></small>
+            </div>
+          </section>
+        </div>
+
+        <section id="actual-view" class="view">
+          <div class="section-toolbar">
+            <div>
+              <h3>実績入力</h3>
+              <p>予算にある項目を先にセットしています。想定外の出費だけ行を追加して入力します。</p>
+            </div>
+            <div class="toolbar-buttons">
+              <button id="match-budget-button" class="ghost-button compact-command" type="button">全体=予算</button>
+              <button id="delete-selected-actual" class="ghost-button danger-button" type="button">選択した実績を削除</button>
+              <button id="add-actual-entry" class="primary-button" type="button">実績を追加</button>
+            </div>
+          </div>
+          <div class="tab-row" role="tablist" aria-label="実績入力の区分">
+            <button class="tab-button active" data-tab-group="actual" data-scope="monthly" type="button">月次予算</button>
+            <button class="tab-button" data-tab-group="actual" data-scope="annual" type="button">年間予算</button>
+            <button class="tab-button" data-tab-group="actual" data-scope="excluded" type="button">計算外</button>
+          </div>
+          <p id="actual-period-note" class="panel-caption"></p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th><input id="select-all-actual" type="checkbox" aria-label="すべて選択" /></th>
+                  <th>並替</th>
+                  <th class="sortable-header" data-target="actual" data-field="type">収支区分</th>
+                  <th class="sortable-header" data-target="actual" data-field="category">カテゴリ</th>
+                  <th class="sortable-header" data-target="actual" data-field="name">項目</th>
+                  <th class="sortable-header" data-target="actual" data-field="budget">予算額</th>
+                  <th class="sortable-header" data-target="actual" data-field="actual">実績</th>
+                  <th class="sortable-header" data-target="actual" data-field="diff">差額</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="actual-entry-table"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="monthly-view" class="view">
+          <div class="section-toolbar">
+            <div>
+              <h3>月次シート</h3>
+              <p>選択した月の予算、実績、差額を詳しく確認します。</p>
+            </div>
+          </div>
+          <div class="chart-grid single-chart-grid">
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>月次実績の割合</h3>
+                <select id="monthly-sheet-chart-axis" class="cell-input chart-axis" aria-label="月次シート円グラフの軸">
+                  <option value="type">収支区分</option>
+                  <option value="category">カテゴリ</option>
+                  <option value="name">項目</option>
+                </select>
+              </div>
+              <div id="monthly-sheet-pie" class="pie-panel"></div>
+              <div id="monthly-sheet-balance-chart" class="balance-chart"></div>
+            </section>
+          </div>
+          <section class="panel expense-comparison-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>支出の予算と実績</h3>
+                <p class="panel-caption">支出だけを、予算に対して比較します。差額がマイナスなら予算超過です。</p>
+              </div>
+            </div>
+            <div id="monthly-expense-comparison" class="expense-comparison"></div>
+          </section>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="sortable-header" data-target="monthly" data-field="type">収支区分</th>
+                  <th class="sortable-header" data-target="monthly" data-field="category">カテゴリ</th>
+                  <th class="sortable-header" data-target="monthly" data-field="name">項目</th>
+                  <th class="sortable-header" data-target="monthly" data-field="budget">月予算</th>
+                  <th class="sortable-header" data-target="monthly" data-field="actual">実績</th>
+                  <th class="sortable-header" data-target="monthly" data-field="diff">差額</th>
+                </tr>
+              </thead>
+              <tbody id="monthly-analysis-table"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="annual-view" class="view">
+          <div class="section-toolbar">
+            <div>
+              <h3>年間シート</h3>
+              <p>年間トータルの収支と、年間予算に対する実績を詳しく確認します。</p>
+            </div>
+          </div>
+          <div class="chart-grid single-chart-grid">
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>年間実績の割合</h3>
+                <select id="annual-sheet-chart-axis" class="cell-input chart-axis" aria-label="年間シート円グラフの軸">
+                  <option value="category">カテゴリ</option>
+                  <option value="name">項目</option>
+                  <option value="type">収支区分</option>
+                </select>
+              </div>
+              <div id="annual-sheet-pie" class="pie-panel"></div>
+              <div id="annual-sheet-balance-chart" class="balance-chart"></div>
+            </section>
+          </div>
+          <section class="panel expense-comparison-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>年間の支出予算と実績</h3>
+                <p class="panel-caption">月次予算と年間予算を合算した、年間の支出だけを比較します。</p>
+              </div>
+            </div>
+            <div id="annual-expense-comparison" class="expense-comparison"></div>
+          </section>
+          <div class="annual-layout">
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>年間サマリー</h3>
+              </div>
+              <div id="annual-summary" class="summary-list"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>月別推移</h3>
+              </div>
+              <div id="month-bars" class="month-bars"></div>
+            </section>
+          </div>
+          <section class="panel annual-special-panel">
+              <div class="panel-heading">
+              <h3>年間予算の分析</h3>
+            </div>
+            <div class="table-wrap flat-table">
+              <table class="data-table">
+                <thead>
+                <tr>
+                  <th class="sortable-header" data-target="annual" data-field="category">カテゴリ</th>
+                  <th class="sortable-header" data-target="annual" data-field="name">項目</th>
+                  <th class="sortable-header" data-target="annual" data-field="budget">年間予算</th>
+                  <th class="sortable-header" data-target="annual" data-field="actual">今月実績</th>
+                  <th class="sortable-header" data-target="annual" data-field="annualActual">年間実績</th>
+                  <th class="sortable-header" data-target="annual" data-field="left">残り</th>
+                </tr>
+                </thead>
+                <tbody id="annual-analysis-table"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section id="budget-view" class="view">
+          <div class="section-toolbar">
+            <div>
+              <h3>予算入力シート</h3>
+              <p>ここがマスタです。計算外の収入・支出は月次/年間の収支には入れず、将来のライフプラン用に残します。</p>
+            </div>
+            <div class="toolbar-buttons">
+              <button id="rewrite-budget-button" class="ghost-button" type="button">この月から予算を洗い替え</button>
+              <button id="delete-selected-budget" class="ghost-button danger-button" type="button">選択した予算を削除</button>
+              <button id="add-budget-rule" class="primary-button" type="button">予算を追加</button>
+            </div>
+          </div>
+          <div class="tab-row" role="tablist" aria-label="予算入力の区分">
+            <button class="tab-button active" data-tab-group="budget" data-scope="monthly" type="button">月次予算</button>
+            <button class="tab-button" data-tab-group="budget" data-scope="annual" type="button">年間予算</button>
+            <button class="tab-button" data-tab-group="budget" data-scope="excluded" type="button">計算外</button>
+          </div>
+
+          <div class="chart-grid">
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>月次予算の割合</h3>
+                <select id="monthly-chart-axis" class="cell-input chart-axis" aria-label="月次円グラフの軸">
+                  <option value="type">収支区分</option>
+                  <option value="category">カテゴリ</option>
+                  <option value="name">項目</option>
+                </select>
+              </div>
+              <div id="monthly-pie" class="pie-panel"></div>
+              <div id="monthly-balance-chart" class="balance-chart"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>年間予算の割合</h3>
+                <select id="annual-chart-axis" class="cell-input chart-axis" aria-label="年間円グラフの軸">
+                  <option value="category">カテゴリ</option>
+                  <option value="name">項目</option>
+                  <option value="type">収支区分</option>
+                </select>
+              </div>
+              <div id="annual-pie" class="pie-panel"></div>
+              <div id="annual-balance-chart" class="balance-chart"></div>
+            </section>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table budget-rule-table">
+              <thead>
+                <tr>
+                  <th><input id="select-all-budget" type="checkbox" aria-label="すべて選択" /></th>
+                  <th>並替</th>
+                  <th class="sortable-header" data-target="budget" data-field="type">収支区分</th>
+                  <th class="sortable-header" data-target="budget" data-field="category">カテゴリ</th>
+                  <th class="sortable-header" data-target="budget" data-field="name">項目</th>
+          <th class="sortable-header" data-target="budget" data-field="annualTiming">反映方法</th>
+          <th class="sortable-header" data-target="budget" data-field="scheduledMonth">予定月</th>
+          <th class="sortable-header" data-target="budget" data-field="endMode">終了設定</th>
+          <th class="sortable-header" data-target="budget" data-field="endDate">終了年月</th>
+          <th class="sortable-header" data-target="budget" data-field="budget">予算額</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="budget-rule-table"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="life-view" class="view">
+          <div class="section-toolbar">
+            <div>
+              <h3>ライフプランニング</h3>
+              <p>基準年月時点の現在資産を起点に、予算からの積立、年間余剰、イベント支出を使って年末資産を見ます。</p>
+            </div>
+            <div class="toolbar-buttons">
+              <select id="life-base-year" class="cell-input compact-select" aria-label="ライフプラン基準年"></select>
+              <select id="life-base-month" class="cell-input compact-select" aria-label="ライフプラン基準月"></select>
+            </div>
+          </div>
+
+          <div class="content-grid life-grid">
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>家族設定</h3>
+                <button id="add-life-member" class="ghost-button" type="button">家族を追加</button>
+              </div>
+              <div class="table-wrap flat-table">
+                <table class="data-table life-table">
+                  <thead>
+                    <tr>
+                      <th>名前</th>
+                      <th>続柄</th>
+                      <th>性別</th>
+                      <th>生年月日</th>
+                      <th>定年年齢</th>
+                      <th>扶養に入る相手</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="life-member-table"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel education-panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>教育費テンプレ設定</h3>
+                  <p class="panel-caption">子供ごとに進路を選ぶと、収支イベントに年間教育費が自動で入ります。</p>
+                </div>
+              </div>
+              <div class="table-wrap flat-table">
+                <table class="data-table life-table education-table">
+                  <thead>
+                    <tr>
+                      <th>子供</th>
+                      <th>幼稚園</th>
+                      <th>小学校</th>
+                      <th>中学校</th>
+                      <th>高校</th>
+                      <th>大学</th>
+                    </tr>
+                  </thead>
+                  <tbody id="life-education-table"></tbody>
+                </table>
+              </div>
+              <p class="source-note">出典：文部科学省・e-Stat「令和5年度 子供の学習費調査」、文部科学省「令和7年度 私立大学等入学者に係る学生納付金等調査」、e-Gov法令検索「国立大学等の授業料その他の費用に関する省令」。金額はアプリ用に概算へ丸めています。</p>
+            </section>
+
+            <section class="panel income-panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>家族収入シミュレーション</h3>
+                  <p class="panel-caption">額面年収を入れると概算手取りを計算します。入力がある場合、ライフプランの年間余剰はこの手取りを使います。</p>
+                </div>
+              </div>
+              <div class="table-wrap flat-table">
+                <table class="data-table life-table">
+                  <tbody id="life-income-table"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel pension-panel">
+              <div class="panel-heading">
+                <div>
+                  <div class="heading-inline">
+                    <h3>年金受給シミュレーション</h3>
+                    <button id="life-pension-help" class="help-button" type="button" aria-label="年金入力の説明">?</button>
+                  </div>
+                  <p class="panel-caption">本人・配偶者などの年金見込みを概算し、受給開始後は年末資産推移の現金に反映します。</p>
+                </div>
+              </div>
+              <div class="table-wrap flat-table">
+                <table class="data-table life-table pension-table">
+                  <thead>
+                    <tr>
+                      <th>対象者</th>
+                      <th>年金区分</th>
+                      <th>受給開始年齢</th>
+                      <th>過去の厚生年金年数</th>
+                      <th>過去平均年収</th>
+                      <th>自動推計年額</th>
+                      <th>手入力年額</th>
+                      <th>反映する年額</th>
+                    </tr>
+                  </thead>
+                  <tbody id="life-pension-table"></tbody>
+                </table>
+              </div>
+              <p class="source-note">出典：日本年金機構「令和8年4月分からの年金額等について」「報酬比例部分」。老齢基礎年金は令和8年度満額、厚生年金は平均標準報酬額×5.481/1000×加入月数で概算しています。</p>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <div class="heading-inline">
+                  <h3>資産設定</h3>
+                  <button id="life-asset-help" class="help-button" type="button" aria-label="資産計算の説明">?</button>
+                </div>
+                <button id="add-life-asset" class="primary-button" type="button">資産を追加</button>
+              </div>
+              <div class="table-wrap flat-table">
+                <table class="data-table life-table">
+                  <thead>
+                    <tr>
+                      <th>資産</th>
+                      <th>現在額</th>
+                      <th>積立終了年</th>
+                      <th>想定%</th>
+                      <th>方式</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="life-asset-table"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel contribution-panel">
+              <div class="panel-heading">
+                <h3>年別積立設定</h3>
+                <p class="panel-caption">空欄の年は予算入力の年間額を使います。変更したい年だけ入力します。</p>
+              </div>
+              <div class="table-wrap flat-table contribution-table-wrap">
+                <table class="data-table life-table contribution-table">
+                  <tbody id="life-contribution-table"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>収支イベント</h3>
+                <button id="add-life-event" class="ghost-button" type="button">収支イベントを追加</button>
+              </div>
+              <div class="table-wrap flat-table">
+                <table class="data-table life-table">
+                  <thead>
+                    <tr>
+                      <th>年</th>
+                      <th>収支区分</th>
+                      <th>対象者</th>
+                      <th>内容</th>
+                      <th>金額</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="life-event-table"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h3>年末資産推移</h3>
+            </div>
+            <div class="table-wrap flat-table">
+              <table class="data-table life-projection-table">
+                <thead>
+                  <tr>
+                    <th>年末</th>
+                    <th>本人年齢</th>
+                    <th>主なイベント</th>
+                    <th>収支イベント</th>
+                    <th>資産内訳</th>
+                    <th>資産合計</th>
+                  </tr>
+                </thead>
+                <tbody id="life-projection-table"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <template id="monthly-entry-template">
+      <tr>
+        <td class="drag-cell"><button class="drag-handle" type="button" aria-label="ドラッグして並び替え">::</button></td>
+        <td><select class="cell-input type-select"></select></td>
+        <td><select class="cell-input category-select"></select></td>
+        <td><select class="cell-input item-select"></select></td>
+        <td class="budget-label"></td>
+        <td><input class="cell-input number-input actual-input" type="text" inputmode="numeric" /></td>
+        <td class="diff-cell"></td>
+        <td class="row-actions">
+          <button class="icon-button match-row" type="button" title="この行を予算に合わせる" aria-label="この行を予算に合わせる">=</button>
+          <button class="icon-button memo-row" type="button" title="メモを書く" aria-label="メモを書く">メ</button>
+          <button class="icon-button remove-row" type="button" aria-label="削除">x</button>
+        </td>
+      </tr>
+    </template>
+
+    <template id="annual-entry-template">
+      <tr>
+        <td class="drag-cell"><button class="drag-handle" type="button" aria-label="ドラッグして並び替え">::</button></td>
+        <td><select class="cell-input category-select"></select></td>
+        <td><select class="cell-input item-select"></select></td>
+        <td class="budget-label"></td>
+        <td><input class="cell-input number-input annual-actual-input" type="text" inputmode="numeric" /></td>
+        <td class="actual-label"></td>
+        <td class="annual-left-cell"></td>
+        <td><button class="icon-button remove-row" type="button" aria-label="削除">x</button></td>
+      </tr>
+    </template>
+
+    <template id="actual-entry-template">
+      <tr>
+        <td><input class="actual-check" type="checkbox" /></td>
+        <td class="drag-cell"><button class="drag-handle" type="button" aria-label="ドラッグして並び替え">::</button></td>
+        <td><select class="cell-input type-select"></select></td>
+        <td><select class="cell-input category-select"></select></td>
+        <td><select class="cell-input item-select"></select></td>
+        <td class="budget-label"></td>
+        <td><input class="cell-input number-input actual-input" type="text" inputmode="numeric" /></td>
+        <td class="diff-cell"></td>
+        <td class="row-actions">
+          <button class="icon-button match-row" type="button" title="この行を予算に合わせる" aria-label="この行を予算に合わせる">=</button>
+          <button class="icon-button memo-row" type="button" title="メモを書く" aria-label="メモを書く">メ</button>
+          <button class="icon-button remove-row" type="button" aria-label="削除">x</button>
+        </td>
+      </tr>
+    </template>
+
+    <template id="budget-rule-row-template">
+      <tr>
+        <td><input class="budget-check" type="checkbox" /></td>
+        <td class="drag-cell"><button class="drag-handle" type="button" aria-label="ドラッグして並び替え">::</button></td>
+        <td>
+          <select class="cell-input type-input">
+            <option value="income">収入</option>
+            <option value="expense">支出</option>
+            <option value="savings">貯蓄</option>
+          </select>
+        </td>
+        <td><input class="cell-input text-input category-input" type="text" inputmode="text" lang="ja" autocomplete="off" /></td>
+        <td><input class="cell-input text-input name-input" type="text" inputmode="text" lang="ja" autocomplete="off" /></td>
+        <td><select class="cell-input annual-timing-input"></select></td>
+        <td><select class="cell-input scheduled-month-input"></select></td>
+        <td><select class="cell-input end-mode-input"><option value="none">無期限</option><option value="month">終了月を指定</option></select></td>
+        <td><input class="cell-input end-date-input" type="month" /></td>
+        <td><input class="cell-input number-input budget-input" type="text" inputmode="numeric" /></td>
+        <td class="row-actions">
+          <button class="icon-button insert-row" type="button" title="この下に追加" aria-label="この下に追加">+</button>
+          <button class="icon-button remove-row" type="button" aria-label="削除">x</button>
+        </td>
+      </tr>
+    </template>
+
+    <script src="./app.js?v=20260801-11"></script>
+  </body>
+</html>
