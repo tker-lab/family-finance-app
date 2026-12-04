@@ -94,8 +94,8 @@
 
           <section class="panel monthly-progress-panel">
             <div class="panel-heading">
-              <h3>月次予算の進捗</h3>
-              <select id="monthly-progress-axis" class="cell-input chart-axis" aria-label="月次進捗の軸">
+              <h3>予算の進捗（月次・年間）</h3>
+              <select id="monthly-progress-axis" class="cell-input chart-axis" aria-label="予算進捗の軸">
                 <option value="type">収支区分</option>
                 <option value="category">カテゴリ</option>
                 <option value="name">項目</option>
@@ -188,6 +188,7 @@
               <thead><tr id="annual-matrix-heading"></tr></thead>
               <tbody id="annual-matrix-body"></tbody>
             </table>
+            <p class="panel-caption">右下の「残り」は、支出・貯蓄の未使用額から収入の未達額を引いた支出余力です。マイナスは年間予算超過を示します。</p>
           </div>
           <p id="annual-custom-note" class="panel-caption" hidden>選択月に追加した予算外の実績</p>
           <div id="actual-standard-wrap" class="table-wrap">
