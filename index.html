@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Family Finance Planner</title>
-    <link rel="stylesheet" href="./styles.css?v=20261204-2" />
+    <link rel="stylesheet" href="./styles.css?v=20261204-3" />
   </head>
   <body>
     <div id="app">
@@ -21,6 +21,7 @@
           <button class="nav-button" data-view="actual">実績入力</button>
           <button class="nav-button" data-view="monthly">月次</button>
           <button class="nav-button" data-view="annual">年間</button>
+          <button class="nav-button" data-view="excluded">計算外</button>
           <button class="nav-button" data-view="budget">予算入力</button>
           <button class="nav-button" data-view="life">ライフプランニング</button>
         </nav>
@@ -319,6 +320,51 @@
                 </tr>
                 </thead>
                 <tbody id="annual-analysis-table"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section id="excluded-view" class="view">
+          <div class="section-toolbar">
+            <div>
+              <h3>計算外の年間支出</h3>
+              <p>実績入力の「計算外」に記録した支出を集計します。通常の収支・予算には含めません。</p>
+            </div>
+          </div>
+          <div class="excluded-metric-grid">
+            <article class="metric excluded-primary-metric">
+              <p id="excluded-ytd-label">選択月までの支出</p>
+              <strong id="excluded-ytd-total">¥0</strong>
+              <span>1月から選択月までに記録した計算外の支出</span>
+            </article>
+            <article class="metric">
+              <p>選択月の支出</p>
+              <strong id="excluded-month-total">¥0</strong>
+              <span id="excluded-month-label"></span>
+            </article>
+            <article class="metric">
+              <p>年間の入力済み支出</p>
+              <strong id="excluded-year-total">¥0</strong>
+              <span>選択月より後の入力分も含む</span>
+            </article>
+          </div>
+          <div class="annual-layout">
+            <section class="panel">
+              <div class="panel-heading"><h3>月別の計算外支出</h3></div>
+              <div id="excluded-month-bars" class="month-bars"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-heading"><h3>選択月までのカテゴリ別支出</h3></div>
+              <div id="excluded-category-list" class="summary-list"></div>
+            </section>
+          </div>
+          <section class="panel excluded-detail-panel">
+            <div class="panel-heading"><h3>選択月までの明細</h3></div>
+            <div class="table-wrap flat-table">
+              <table class="data-table">
+                <thead><tr><th>月</th><th>区分</th><th>カテゴリ</th><th>項目</th><th>支出額</th><th>メモ</th></tr></thead>
+                <tbody id="excluded-detail-table"></tbody>
               </table>
             </div>
           </section>
@@ -653,6 +699,6 @@
       </tr>
     </template>
 
-    <script src="./app.js?v=20261204-2"></script>
+    <script src="./app.js?v=20261204-3"></script>
   </body>
 </html>
