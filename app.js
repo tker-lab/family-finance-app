@@ -172,6 +172,14 @@ const elements = {
   monthlyProgressBars: document.querySelector("#monthly-progress-bars"),
   annualSummary: document.querySelector("#annual-summary"),
   monthBars: document.querySelector("#month-bars"),
+  excludedYtdLabel: document.querySelector("#excluded-ytd-label"),
+  excludedYtdTotal: document.querySelector("#excluded-ytd-total"),
+  excludedMonthTotal: document.querySelector("#excluded-month-total"),
+  excludedMonthLabel: document.querySelector("#excluded-month-label"),
+  excludedYearTotal: document.querySelector("#excluded-year-total"),
+  excludedMonthBars: document.querySelector("#excluded-month-bars"),
+  excludedCategoryList: document.querySelector("#excluded-category-list"),
+  excludedDetailTable: document.querySelector("#excluded-detail-table"),
   monthlyPie: document.querySelector("#monthly-pie"),
   annualPie: document.querySelector("#annual-pie"),
   monthlyBalanceChart: document.querySelector("#monthly-balance-chart"),
@@ -1025,6 +1033,7 @@ function render() {
   renderDashboard();
   renderRewards();
   renderAnnual();
+  renderExcludedAnnual();
   renderPies();
   renderAnalysisCharts();
   renderLifePlan();
@@ -1040,6 +1049,7 @@ function activateView(viewName) {
   view.classList.add("active-view");
   elements.viewTitle.textContent = button.textContent.trim();
   document.body.classList.toggle("life-mode", viewName === "life");
+  document.body.classList.toggle("excluded-mode", viewName === "excluded");
   renderSelectors();
 }
 
@@ -1144,6 +1154,8 @@ function renderSelectors() {
   elements.periodModeSelect.value = state.periodMode || "single";
   elements.currentPeriodLabel.textContent = document.body.classList.contains("life-mode")
     ? ""
+    : document.body.classList.contains("excluded-mode")
+      ? `集計対象: ${state.selectedYear}年1月〜${monthNames[state.selectedMonth]}（月別は年間表示）`
     : state.periodMode === "cumulative"
       ? `表示期間: ${periodCaption()} の累計`
       : `表示期間: ${periodCaption()} 単月`;
@@ -2157,6 +2169,79 @@ function renderAnnual() {
     row.innerHTML = `<div class="bar-label"><span>${monthNames[index]}</span><strong class="${month.actualBalance >= 0 ? "positive" : "negative"}">${yen.format(month.actualBalance)}</strong></div><div class="bar-track"><div class="bar-fill ${month.actualBalance < 0 ? "danger" : ""}" style="width:${width}%"></div></div>`;
     elements.monthBars.append(row);
   });
+}
+
+function renderExcludedAnnual() {
+  const monthlyRows = monthNames.map((_, monthIndex) => summarizeScopedEntries("excluded", state.selectedYear, monthIndex)
+    .filter((item) => isOutflowType(item.type) && item.actual !== 0)
+    .map((item) => ({ ...item, monthIndex })));
+  const monthlyTotals = monthlyRows.map((rows) => sumRows(rows, "actual"));
+  const selectedRows = monthlyRows.slice(0, state.selectedMonth + 1).flat();
+  const selectedTotal = monthlyTotals.slice(0, state.selectedMonth + 1).reduce((sum, value) => sum + value, 0);
+  elements.excludedYtdLabel.textContent = `${state.selectedYear}年1月〜${monthNames[state.selectedMonth]}の計算外支出`;
+  elements.excludedYtdTotal.textContent = yen.format(selectedTotal);
+  elements.excludedMonthTotal.textContent = yen.format(monthlyTotals[state.selectedMonth]);
+  elements.excludedMonthLabel.textContent = `${state.selectedYear}年${monthNames[state.selectedMonth]}の実績`;
+  elements.excludedYearTotal.textContent = yen.format(monthlyTotals.reduce((sum, value) => sum + value, 0));
+
+  const maxMonth = Math.max(...monthlyTotals, 1);
+  elements.excludedMonthBars.replaceChildren();
+  monthlyTotals.forEach((amount, index) => {
+    const row = document.createElement("div");
+    row.className = `bar-row excluded-month-row${index === state.selectedMonth ? " selected" : ""}`;
+    const label = document.createElement("div");
+    label.className = "bar-label";
+    const month = document.createElement("span");
+    month.textContent = monthNames[index];
+    const value = document.createElement("strong");
+    value.textContent = yen.format(amount);
+    label.append(month, value);
+    const track = document.createElement("div");
+    track.className = "bar-track";
+    const fill = document.createElement("div");
+    fill.className = "bar-fill danger";
+    fill.style.width = `${amount > 0 ? Math.max(4, Math.round((amount / maxMonth) * 100)) : 0}%`;
+    track.append(fill);
+    row.append(label, track);
+    elements.excludedMonthBars.append(row);
+  });
+
+  const categoryTotals = new Map();
+  selectedRows.forEach((item) => {
+    const category = item.category || "未分類";
+    categoryTotals.set(category, (categoryTotals.get(category) || 0) + item.actual);
+  });
+  elements.excludedCategoryList.replaceChildren();
+  if (categoryTotals.size === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "選択月までの計算外支出はありません。";
+    elements.excludedCategoryList.append(empty);
+  } else {
+    [...categoryTotals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja"))
+      .forEach(([category, amount]) => elements.excludedCategoryList.append(createSummaryItem(category, yen.format(amount), true)));
+  }
+
+  elements.excludedDetailTable.replaceChildren();
+  if (!selectedRows.length) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 6;
+    cell.className = "empty-state";
+    cell.textContent = "選択月までの計算外支出はありません。";
+    row.append(cell);
+    elements.excludedDetailTable.append(row);
+  } else {
+    selectedRows.sort((a, b) => b.monthIndex - a.monthIndex || a.entryOrder - b.entryOrder).forEach((item) => {
+      const row = document.createElement("tr");
+      [monthNames[item.monthIndex], typeLabels[item.type] || item.type, item.category || "未分類", item.name || "（項目名なし）", yen.format(item.actual), item.note || ""].forEach((value) => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.append(cell);
+      });
+      elements.excludedDetailTable.append(row);
+    });
+  }
 }
 
 function renderPies() {

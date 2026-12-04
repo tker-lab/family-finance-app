@@ -204,6 +204,43 @@ h3 {
   margin-bottom: 18px;
 }
 
+.excluded-metric-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.excluded-primary-metric {
+  border-color: var(--danger);
+  background: #fff8f5;
+}
+
+.excluded-primary-metric strong {
+  color: var(--danger);
+  font-size: clamp(30px, 3vw, 44px);
+  overflow-wrap: anywhere;
+}
+
+.excluded-metric-grid + .annual-layout {
+  align-items: start;
+}
+
+.excluded-month-row.selected {
+  padding: 8px;
+  margin: -8px;
+  border-radius: 8px;
+  background: #fff3ed;
+}
+
+.excluded-detail-panel {
+  margin-top: 18px;
+}
+
+body.excluded-mode #period-mode-select {
+  display: none;
+}
+
 .metric,
 .panel {
   background: var(--surface);
@@ -1121,6 +1158,7 @@ tr.dragging {
   }
 
   .metric-grid,
+  .excluded-metric-grid,
   .content-grid,
   .chart-grid,
   .annual-layout {
