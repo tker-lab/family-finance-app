@@ -159,6 +159,11 @@ const elements = {
   importDataInput: document.querySelector("#import-data-input"),
   actualEntryTable: document.querySelector("#actual-entry-table"),
   actualPeriodNote: document.querySelector("#actual-period-note"),
+  annualActualMatrix: document.querySelector("#annual-actual-matrix"),
+  annualMatrixHeading: document.querySelector("#annual-matrix-heading"),
+  annualMatrixBody: document.querySelector("#annual-matrix-body"),
+  annualCustomNote: document.querySelector("#annual-custom-note"),
+  actualStandardWrap: document.querySelector("#actual-standard-wrap"),
   monthlyAnalysisTable: document.querySelector("#monthly-analysis-table"),
   annualAnalysisTable: document.querySelector("#annual-analysis-table"),
   budgetRuleTable: document.querySelector("#budget-rule-table"),
@@ -680,7 +685,11 @@ function ensureEntries(scope, year, monthIndex) {
 
 function getEntryRule(scope, entry, year, monthIndex) {
   const active = getEffectiveRules(scope, year, monthIndex);
-  return active.find((rule) => rule.itemId === entry.itemId);
+  const current = active.find((rule) => rule.itemId === entry.itemId);
+  if (current || scope !== "annual") return current;
+  return state.budgetRules
+    .filter((rule) => rule.scope === "annual" && rule.itemId === entry.itemId && !rule.deleted && ruleStartValue(rule) <= periodValue(year, 11))
+    .sort((a, b) => ruleStartValue(b) - ruleStartValue(a))[0];
 }
 
 function getEntryItem(scope, entry, year, monthIndex) {
@@ -700,7 +709,11 @@ function getEntryItem(scope, entry, year, monthIndex) {
 }
 
 function getAnnualActualForYear(year, itemId) {
-  return monthNames.reduce((sum, _, monthIndex) => {
+  return getAnnualActualThroughMonth(year, 11, itemId);
+}
+
+function getAnnualActualThroughMonth(year, endMonthIndex, itemId) {
+  return monthNames.slice(0, endMonthIndex + 1).reduce((sum, _, monthIndex) => {
     const entries = state.annualEntries[monthKey(year, monthIndex)] || [];
     return sum + entries.filter((entry) => !entry.deleted && entry.itemId === itemId).reduce((entrySum, entry) => entrySum + Number(entry.actual || 0), 0);
   }, 0);
@@ -794,14 +807,47 @@ function periodCaption() {
 }
 
 function summarizeAnnualEntries(year, monthIndex) {
+  const endMonthIndex = state.periodMode === "cumulative" ? monthIndex : 11;
   return summarizeScopedEntries("annual", year, monthIndex)
     .map((entry) => {
       return {
         ...entry,
-        annualActual: getAnnualActualForYear(year, entry.itemId),
+        annualActual: getAnnualActualThroughMonth(year, endMonthIndex, entry.itemId),
       };
     })
     .sort((a, b) => a.entryOrder - b.entryOrder);
+}
+
+function annualActualPeriodItems(year, endMonthIndex, startMonthIndex = 0) {
+  const items = [];
+  for (let monthIndex = startMonthIndex; monthIndex <= endMonthIndex; monthIndex += 1) {
+    items.push(...summarizeScopedEntries("annual", year, monthIndex));
+  }
+  return items.filter(isCalculatedType);
+}
+
+function selectedPeriodSummary() {
+  const monthly = selectedMonthlySummary();
+  const annual = annualActualPeriodItems(
+    state.selectedYear,
+    state.selectedMonth,
+    state.periodMode === "cumulative" ? 0 : state.selectedMonth,
+  );
+  const annualIncomeActual = sumByType(annual, "income", "actual");
+  const annualExpenseActual = annual
+    .filter((item) => isOutflowType(item.type))
+    .reduce((sum, item) => sum + Number(item.actual || 0), 0);
+  const incomeActual = monthly.incomeActual + annualIncomeActual;
+  const expenseActual = monthly.expenseActual + annualExpenseActual;
+  return {
+    monthlyIncomeActual: monthly.incomeActual,
+    annualIncomeActual,
+    monthlyExpenseActual: monthly.expenseActual,
+    annualExpenseActual,
+    incomeActual,
+    expenseActual,
+    actualBalance: incomeActual - expenseActual,
+  };
 }
 
 function summarizeScopedEntries(scope, year, monthIndex) {
@@ -832,16 +878,25 @@ function summarizeYear(year) {
   const monthlyForecastBalance = monthly.reduce((sum, item, index) => {
     return sum + (index <= state.selectedMonth ? item.actualBalance : item.budgetBalance);
   }, 0);
-  const annualRules = getEffectiveRules("annual", year, 11);
+  const annualRulesByItem = new Map();
+  monthNames.forEach((_, monthIndex) => {
+    getEffectiveRules("annual", year, monthIndex).forEach((rule) => annualRulesByItem.set(rule.itemId, rule));
+  });
+  const annualRules = [...annualRulesByItem.values()];
   const calculatedAnnualRules = annualRules.filter(isCalculatedType);
-  const annualBudget = calculatedAnnualRules.reduce((sum, rule) => sum + Number(rule.budget || 0), 0);
-  const annualActual = calculatedAnnualRules.reduce((sum, rule) => sum + getAnnualActualForYear(year, rule.itemId), 0);
+  const customAnnualItems = annualActualPeriodItems(year, state.selectedMonth).filter((item) => item.userAdded);
+  const annualBudget = calculatedAnnualRules.filter((rule) => isOutflowType(rule.type))
+    .reduce((sum, rule) => sum + Number(rule.budget || 0), 0);
+  const annualActual = calculatedAnnualRules.filter((rule) => isOutflowType(rule.type))
+    .reduce((sum, rule) => sum + getAnnualActualThroughMonth(year, state.selectedMonth, rule.itemId), 0)
+    + customAnnualItems.filter((item) => isOutflowType(item.type)).reduce((sum, item) => sum + Number(item.actual || 0), 0);
   const annualBudgetBalance = calculatedAnnualRules.reduce((sum, rule) => sum + signedAmount(rule, "budget"), 0);
   const annualActualBalance = calculatedAnnualRules.reduce((sum, rule) => {
-    return sum + signedAmount({ ...rule, annualActual: getAnnualActualForYear(year, rule.itemId) }, "annualActual");
-  }, 0);
-  const annualForecastBalance = calculatedAnnualRules.reduce((sum, rule) => sum + annualRuleForecastSigned(rule, year), 0);
-  const categories = annualRules.map((rule) => ({ ...rule, actual: getAnnualActualForYear(year, rule.itemId) }));
+    return sum + signedAmount({ ...rule, annualActual: getAnnualActualThroughMonth(year, state.selectedMonth, rule.itemId) }, "annualActual");
+  }, 0) + sumSigned(customAnnualItems, "actual");
+  const annualForecastBalance = calculatedAnnualRules.reduce((sum, rule) => sum + annualRuleForecastSigned(rule, year), 0)
+    + sumSigned(customAnnualItems, "actual");
+  const categories = annualRules.map((rule) => ({ ...rule, actual: getAnnualActualThroughMonth(year, state.selectedMonth, rule.itemId) }));
 
   return {
     monthly,
@@ -862,7 +917,7 @@ function summarizeYear(year) {
 }
 
 function annualRuleForecastSigned(rule, year) {
-  const actual = getAnnualActualForYear(year, rule.itemId);
+  const actual = getAnnualActualThroughMonth(year, state.selectedMonth, rule.itemId);
   if (normalizeAnnualTiming(rule.annualTiming) === "yearRound") {
     const forecastAmount = Math.max(Number(rule.budget || 0), actual);
     return signedAmount({ ...rule, forecastAmount }, "forecastAmount");
@@ -1093,7 +1148,9 @@ function renderSelectors() {
       ? `表示期間: ${periodCaption()} の累計`
       : `表示期間: ${periodCaption()} 単月`;
   if (elements.actualPeriodNote) {
-    elements.actualPeriodNote.textContent = `入力対象: ${state.selectedYear}年${monthNames[state.selectedMonth]} の実績`;
+    elements.actualPeriodNote.textContent = state.activeActualScope === "annual"
+      ? `${state.selectedYear}年の年間予算を月別に入力できます。濃い列が現在の選択月です。上の「全体=予算」と追加行は選択月が対象です。`
+      : `入力対象: ${state.selectedYear}年${monthNames[state.selectedMonth]} の実績`;
   }
 }
 
@@ -1115,12 +1172,17 @@ function activeMaster(scope) {
 function renderActualEntryTable() {
   const template = document.querySelector("#actual-entry-template");
   const scope = state.activeActualScope || "monthly";
+  const annualScope = scope === "annual";
+  elements.annualActualMatrix.hidden = !annualScope;
+  if (annualScope) renderAnnualActualMatrix();
   const sourceItems = scope === "monthly"
     ? summarizeMonth(state.selectedYear, state.selectedMonth).items
     : scope === "annual"
-      ? summarizeAnnualEntries(state.selectedYear, state.selectedMonth)
+      ? summarizeAnnualEntries(state.selectedYear, state.selectedMonth).filter((item) => item.userAdded)
       : summarizeScopedEntries("excluded", state.selectedYear, state.selectedMonth);
   const entries = applySort("actual", prioritizeActualRows(sourceItems.map((item) => ({ ...item, scope }))));
+  elements.actualStandardWrap.hidden = annualScope && entries.length === 0;
+  elements.annualCustomNote.hidden = !annualScope || entries.length === 0;
   elements.actualEntryTable.innerHTML = "";
 
   entries.forEach((item) => {
@@ -1216,6 +1278,93 @@ function renderActualEntryTable() {
   appendTotalRow(elements.actualEntryTable, ["", "", "", "", "合計", sumSignedRows(entries, "budget"), sumSignedRows(entries, "actual"), sumRows(entries, null, actualDiffAmount), ""]);
 }
 
+function renderAnnualActualMatrix() {
+  const year = state.selectedYear;
+  const rulesByItem = new Map();
+  monthNames.forEach((_, monthIndex) => {
+    getEffectiveRules("annual", year, monthIndex).forEach((rule) => rulesByItem.set(rule.itemId, rule));
+  });
+  const rules = [...rulesByItem.values()].filter(isCalculatedType).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  elements.annualMatrixHeading.replaceChildren();
+  ["区分", "カテゴリ", "項目", "年間予算", ...monthNames, "選択月まで", "年間合計", "残り"].forEach((label, index) => {
+    const cell = document.createElement("th");
+    cell.textContent = label;
+    if (index === state.selectedMonth + 4) cell.classList.add("selected-month-column");
+    elements.annualMatrixHeading.append(cell);
+  });
+  elements.annualMatrixBody.replaceChildren();
+  if (!rules.length) {
+    const row = elements.annualMatrixBody.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 19;
+    cell.className = "empty-state";
+    cell.textContent = "年間予算の項目がありません。予算入力で追加できます。";
+    return;
+  }
+  const monthTotals = Array(12).fill(0);
+  let budgetTotal = 0;
+  let throughTotal = 0;
+  let yearTotal = 0;
+  rules.forEach((rule) => {
+    const row = elements.annualMatrixBody.insertRow();
+    const budget = Number(rule.budget || 0);
+    const amounts = monthNames.map((_, monthIndex) => {
+      const entries = state.annualEntries[monthKey(year, monthIndex)] || [];
+      return entries.filter((entry) => !entry.deleted && entry.itemId === rule.itemId)
+        .reduce((sum, entry) => sum + Number(entry.actual || 0), 0);
+    });
+    const through = amounts.slice(0, state.selectedMonth + 1).reduce((sum, amount) => sum + amount, 0);
+    const total = amounts.reduce((sum, amount) => sum + amount, 0);
+    budgetTotal += signedAmount(rule, "budget");
+    throughTotal += typeSign(rule.type) * through;
+    yearTotal += typeSign(rule.type) * total;
+    [typeLabels[rule.type], rule.category, rule.name, yen.format(budget)].forEach((value) => {
+      const cell = row.insertCell();
+      cell.textContent = value;
+    });
+    amounts.forEach((amount, monthIndex) => {
+      monthTotals[monthIndex] += typeSign(rule.type) * amount;
+      const cell = row.insertCell();
+      if (monthIndex === state.selectedMonth) cell.classList.add("selected-month-column");
+      const input = document.createElement("input");
+      input.className = "cell-input number-input matrix-input";
+      input.type = "text";
+      input.inputMode = "numeric";
+      input.value = formatInputNumber(amount);
+      input.setAttribute("aria-label", `${rule.name} ${monthNames[monthIndex]}の実績`);
+      attachNumberInput(input);
+      input.addEventListener("change", () => updateAnnualMatrixActual(year, monthIndex, rule.itemId, parseNumberInput(input.value)));
+      cell.append(input);
+    });
+    [through, total, budget - through].forEach((value) => {
+      const cell = row.insertCell();
+      cell.textContent = yen.format(value);
+      cell.classList.add("matrix-summary-cell");
+      if (value < 0) cell.classList.add("negative");
+    });
+  });
+  const totalRow = elements.annualMatrixBody.insertRow();
+  totalRow.className = "total-row";
+  ["収支合計", "", "", budgetTotal, ...monthTotals, throughTotal, yearTotal, "—"].forEach((value, index) => {
+    const cell = totalRow.insertCell();
+    cell.textContent = typeof value === "number" ? yen.format(value) : value;
+    if (index === state.selectedMonth + 4) cell.classList.add("selected-month-column");
+  });
+}
+
+function updateAnnualMatrixActual(year, monthIndex, itemId, actual) {
+  const key = monthKey(year, monthIndex);
+  ensureEntries("annual", year, monthIndex);
+  const entries = state.annualEntries[key];
+  let entry = entries.find((item) => item.itemId === itemId && !item.deleted);
+  if (!entry) {
+    entry = { id: makeId(), itemId, actual: 0, order: entries.length };
+    entries.push(entry);
+  }
+  entry.actual = actual;
+  render();
+}
+
 function prioritizeActualRows(rows) {
   if (state.sortState.actual) return rows;
   return rows.slice().sort((a, b) => {
@@ -1256,12 +1405,13 @@ function labelItemOptions(select, rules) {
 }
 
 function renderAnnualAnalysisTable() {
+  document.querySelector("#annual-analysis-actual-heading").textContent = state.periodMode === "cumulative" ? "選択月までの実績" : "年間実績";
   const entries = applySort("annual", summarizeAnnualEntries(state.selectedYear, state.selectedMonth));
   elements.annualAnalysisTable.innerHTML = "";
 
   entries.forEach((item) => {
     const row = document.createElement("tr");
-    const left = actualDiffAmount({ ...item, scope: "annual" });
+    const left = Number(item.budget || 0) - Number(item.annualActual || 0);
     row.innerHTML = `
       <td>${item.category}</td>
       <td>${item.name}</td>
@@ -1270,10 +1420,11 @@ function renderAnnualAnalysisTable() {
       <td>${yen.format(item.annualActual)}</td>
       <td class="annual-left-cell"></td>
     `;
-    setMoneyCell(row.querySelector(".annual-left-cell"), left);
+    if (isOutflowType(item.type)) setMoneyCell(row.querySelector(".annual-left-cell"), left);
+    else row.querySelector(".annual-left-cell").textContent = "—";
     elements.annualAnalysisTable.append(row);
   });
-  appendTotalRow(elements.annualAnalysisTable, ["合計", "", sumSignedRows(entries, "budget"), sumSignedRows(entries, "actual"), sumSignedRows(entries, "annualActual"), sumRows(entries, null, (item) => actualDiffAmount({ ...item, scope: "annual" }))]);
+  appendTotalRow(elements.annualAnalysisTable, ["合計", "", sumSignedRows(entries, "budget"), sumSignedRows(entries, "actual"), sumSignedRows(entries, "annualActual"), entries.filter((item) => isOutflowType(item.type)).reduce((sum, item) => sum + Number(item.budget || 0) - Number(item.annualActual || 0), 0)]);
 }
 
 function changeEntrySelection(scope, entryId, selection) {
@@ -1589,7 +1740,7 @@ function logicallyDeleteBudgetRule(rule) {
 }
 
 function renderDashboard() {
-  const monthSummary = selectedMonthlySummary();
+  const monthSummary = selectedPeriodSummary();
   const yearSummary = summarizeYear(state.selectedYear);
   elements.metricMonthBalance.textContent = yen.format(monthSummary.actualBalance);
   elements.metricMonthBalance.className = monthSummary.actualBalance >= 0 ? "positive" : "negative";
@@ -1603,9 +1754,11 @@ function renderDashboard() {
 
   elements.dashboardBreakdown.innerHTML = "";
   [
-    ["収入", monthSummary.incomeActual],
-    ["支出", -monthSummary.expenseActual],
-    ["予算との差", monthSummary.variance],
+    ["月次の収入", monthSummary.monthlyIncomeActual],
+    ["年間予算の収入（ボーナス等）", monthSummary.annualIncomeActual],
+    ["月次の支出・貯蓄", -monthSummary.monthlyExpenseActual || 0],
+    ["年間予算の支出・貯蓄", -monthSummary.annualExpenseActual || 0],
+    ["収支", monthSummary.actualBalance],
   ].forEach(([label, value]) => elements.dashboardBreakdown.append(createLineItem(label, yen.format(value), value >= 0)));
 
   elements.annualCategoryBars.innerHTML = "";
@@ -1981,8 +2134,8 @@ function renderAnnual() {
   elements.annualSummary.innerHTML = "";
   [
     ["月次見込み残高", yearSummary.monthlyForecastBalance],
-    ["年間予算の実績", yearSummary.annualActualBalance],
-    ["年間予算の見込み", yearSummary.annualForecastBalance],
+    ["年間予算の実績（選択月まで）", yearSummary.annualActualBalance],
+    ["年間予算の年末見込み", yearSummary.annualForecastBalance],
     ["年間見込み残高", yearSummary.yearActualBalance],
     ["年間予算との差", yearSummary.yearActualBalance - yearSummary.yearBudgetBalance],
   ].forEach(([label, value]) => elements.annualSummary.append(createSummaryItem(label, yen.format(value), value >= 0)));
@@ -3152,7 +3305,8 @@ function annualTotalBudgetRows(year) {
 
 function annualActualRows(year) {
   const rows = [];
-  monthNames.forEach((_, monthIndex) => {
+  const endMonthIndex = state.periodMode === "cumulative" ? state.selectedMonth : 11;
+  monthNames.slice(0, endMonthIndex + 1).forEach((_, monthIndex) => {
     summarizeMonth(year, monthIndex).items.forEach((item) => {
       if (isCalculatedType(item) && Number(item.actual || 0)) rows.push({ ...item, budget: Number(item.actual || 0) });
     });

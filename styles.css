@@ -542,6 +542,86 @@ h3 {
   min-height: 300px;
 }
 
+#actual-view .table-wrap[hidden],
+#annual-custom-note[hidden] {
+  display: none;
+}
+
+.annual-matrix-wrap {
+  margin-bottom: 18px;
+}
+
+.annual-matrix-table {
+  min-width: 2100px;
+  font-size: 13px;
+}
+
+.annual-matrix-table th,
+.annual-matrix-table td {
+  padding: 8px;
+  white-space: nowrap;
+}
+
+.annual-matrix-table th:nth-child(3),
+.annual-matrix-table td:nth-child(3) {
+  min-width: 150px;
+}
+
+.annual-matrix-table .matrix-input {
+  width: 100px;
+  min-width: 100px;
+  padding: 7px 8px;
+  text-align: right;
+}
+
+.annual-matrix-table .selected-month-column {
+  background: #e1eee8;
+}
+
+.annual-matrix-table .matrix-summary-cell {
+  font-weight: 700;
+}
+
+@media (min-width: 900px) {
+  .annual-matrix-table th:nth-child(1),
+  .annual-matrix-table td:nth-child(1) {
+    position: sticky;
+    left: 0;
+    min-width: 72px;
+  }
+
+  .annual-matrix-table th:nth-child(2),
+  .annual-matrix-table td:nth-child(2) {
+    position: sticky;
+    left: 72px;
+    min-width: 120px;
+  }
+
+  .annual-matrix-table th:nth-child(3),
+  .annual-matrix-table td:nth-child(3) {
+    position: sticky;
+    left: 192px;
+    min-width: 170px;
+  }
+
+  .annual-matrix-table th:nth-child(-n+3) {
+    z-index: 8;
+  }
+
+  .annual-matrix-table td:nth-child(-n+3) {
+    z-index: 3;
+  }
+
+  .annual-matrix-table .total-row td:nth-child(-n+3) {
+    z-index: 6;
+    background: #eef3ee;
+  }
+}
+
+#annual-custom-note {
+  margin: 10px 0;
+}
+
 #monthly-view .table-wrap,
 #annual-view .table-wrap {
   max-height: min(620px, calc(100vh - 230px));
