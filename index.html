@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Family Finance Planner</title>
-    <link rel="stylesheet" href="./styles.css?v=20261204-4" />
+    <link rel="stylesheet" href="./styles.css?v=20261204-5" />
   </head>
   <body>
     <div id="app">
@@ -100,8 +100,8 @@
                 <p id="year-flow-caption" class="panel-caption"></p>
               </div>
               <div class="year-flow-toggle" role="group" aria-label="年間の流れの表示">
-                <button type="button" class="tab-button active" data-year-flow="budget" aria-pressed="true">支出予算との差</button>
-                <button type="button" class="tab-button" data-year-flow="balance" aria-pressed="false">実際の収支</button>
+                <button type="button" class="tab-button active" data-year-flow="budget" aria-pressed="true">支出予算との差（月次のみ）</button>
+                <button type="button" class="tab-button" data-year-flow="balance" aria-pressed="false">実際の収支（月次＋年間）</button>
               </div>
             </div>
             <p id="year-flow-formula" class="panel-caption"></p>
@@ -111,10 +111,10 @@
             </div>
             <div class="year-flow-legend"><span class="year-flow-positive-key">■ 月ごとのプラス</span><span class="year-flow-negative-key">■ 月ごとのマイナス</span><span class="year-flow-line-key">━ 1月からの累計</span></div>
             <div id="year-flow-chart" class="year-flow-chart"></div>
-            <p class="panel-caption">月次・年間予算を合算（支出・貯蓄が対象、計算外は除外）。年間予算は「指定月」をその月、「年中」を12か月に均等配分します。選択月までを表示し、未入力の実績は0円として計算します。</p>
+            <p class="panel-caption">「支出予算との差」は月次のみ、「実際の収支」は月次＋年間の実績を集計します。計算外はどちらも含めません。選択月までを表示し、未入力の実績は0円として計算します。</p>
             <details class="year-flow-details">
               <summary>月ごとの金額を表で見る</summary>
-              <div class="table-wrap flat-table"><table class="data-table"><thead><tr><th>月</th><th>支出予算</th><th>実績の支出・貯蓄</th><th>実績の収入</th><th id="year-flow-table-month">その月</th><th>1月からの累計</th></tr></thead><tbody id="year-flow-table"></tbody></table></div>
+              <div class="table-wrap flat-table"><table class="data-table"><thead><tr><th>月</th><th>月次の支出予算</th><th id="year-flow-table-expense">実績の支出・貯蓄</th><th id="year-flow-table-income">実績の収入</th><th id="year-flow-table-month">その月</th><th>1月からの累計</th></tr></thead><tbody id="year-flow-table"></tbody></table></div>
             </details>
           </section>
 
@@ -724,6 +724,6 @@
       </tr>
     </template>
 
-    <script src="./app.js?v=20261204-4"></script>
+    <script src="./app.js?v=20261204-5"></script>
   </body>
 </html>

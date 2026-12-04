@@ -1793,17 +1793,10 @@ function yearFlowRows(year, endMonthIndex, mode) {
   return monthNames.map((_, monthIndex) => {
     if (monthIndex > endMonthIndex) return null;
     const monthly = summarizeMonth(year, monthIndex);
-    const annual = summarizeScopedEntries("annual", year, monthIndex).filter(isCalculatedType);
-    const annualExpenseBudget = getEffectiveRules("annual", year, monthIndex)
-      .filter((rule) => isOutflowType(rule.type))
-      .reduce((sum, rule) => {
-        const budget = Number(rule.budget || 0);
-        if (normalizeAnnualTiming(rule.annualTiming) === "scheduled") {
-          return sum + (normalizeScheduledMonth(rule.scheduledMonth) === monthIndex ? budget : 0);
-        }
-        return sum + Math.round(budget * (monthIndex + 1) / 12) - Math.round(budget * monthIndex / 12);
-      }, 0);
-    const budget = monthly.expenseBudget + annualExpenseBudget;
+    const annual = mode === "balance"
+      ? summarizeScopedEntries("annual", year, monthIndex).filter(isCalculatedType)
+      : [];
+    const budget = monthly.expenseBudget;
     const expense = monthly.expenseActual + annual.filter((item) => isOutflowType(item.type)).reduce((sum, item) => sum + item.actual, 0);
     const income = monthly.incomeActual + sumByType(annual, "income", "actual");
     const value = mode === "balance" ? income - expense : budget - expense;
@@ -1819,7 +1812,7 @@ function renderYearFlow() {
   const current = visibleRows[visibleRows.length - 1];
   const query = (id) => document.querySelector(`#year-flow-${id}`);
   const signedYen = (value) => `${value > 0 ? "+" : ""}${yen.format(value)}`;
-  const modeLabel = mode === "balance" ? "実際の収支" : "支出予算との差";
+  const modeLabel = mode === "balance" ? "実際の収支（月次＋年間）" : "支出予算との差（月次のみ）";
   document.querySelectorAll("[data-year-flow]").forEach((button) => {
     const active = button.dataset.yearFlow === mode;
     button.classList.toggle("active", active);
@@ -1827,8 +1820,8 @@ function renderYearFlow() {
   });
   query("caption").textContent = `${state.selectedYear}年｜棒はその月、折れ線は1月から各月までの累計（同じ金額の軸）`;
   query("formula").textContent = mode === "balance"
-    ? "実際の収入 − 実際の支出・貯蓄。プラスは黒字、マイナスは赤字です。"
-    : "支出・貯蓄の予算 − 実績。プラスは予算内に収まった金額、マイナスは予算を超えた金額です。";
+    ? "月次＋年間の実績収入 − 実績支出・貯蓄。その月に入力したボーナスや年間分の支出も含みます。プラスは黒字、マイナスは赤字です。"
+    : "月次の支出・貯蓄予算 − 月次の実績。年間予算・年間の実績は含めません。プラスは予算内に収まった金額、マイナスは予算を超えた金額です。";
   query("month-label").textContent = `${monthNames[state.selectedMonth]}の${modeLabel}`;
   query("total-label").textContent = `1月〜${monthNames[state.selectedMonth]}の累計`;
   [["month-value", current.value], ["total-value", current.cumulative]].forEach(([id, value]) => {
@@ -1873,6 +1866,8 @@ function renderYearFlow() {
   svg += "</svg>";
   query("chart").innerHTML = svg;
   query("table-month").textContent = modeLabel;
+  query("table-expense").textContent = mode === "balance" ? "実績の支出・貯蓄（月次＋年間）" : "実績の支出・貯蓄（月次のみ）";
+  query("table-income").textContent = mode === "balance" ? "実績の収入（月次＋年間）" : "実績の収入（月次のみ・差額計算には使用しません）";
   query("table").innerHTML = rows.map((row, index) => row
     ? `<tr><th scope="row">${monthNames[index]}</th><td>${yen.format(row.budget)}</td><td>${yen.format(row.expense)}</td><td>${yen.format(row.income)}</td><td class="${row.value < 0 ? "negative" : "positive"}">${signedYen(row.value)}</td><td class="${row.cumulative < 0 ? "negative" : "positive"}">${signedYen(row.cumulative)}</td></tr>`
     : `<tr><th scope="row">${monthNames[index]}</th><td colspan="5">選択月より後</td></tr>`).join("");
