@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Family Finance Planner</title>
-                  <link rel="stylesheet" href="./styles.css?v=20260801-11" />
+    <link rel="stylesheet" href="./styles.css?v=20261204-1" />
   </head>
   <body>
     <div id="app">
@@ -56,7 +56,7 @@
         <section id="dashboard-view" class="view active-view">
           <div class="metric-grid">
             <article class="metric">
-              <p>今月の残高</p>
+              <p>選択期間の実績収支</p>
               <strong id="metric-month-balance">0</strong>
               <span id="metric-month-caption"></span>
             </article>
@@ -66,7 +66,7 @@
               <span>選択月までの実績 + 残り予定</span>
             </article>
             <article class="metric">
-              <p>年間予算の残り</p>
+              <p>年間予算の残り（選択月まで）</p>
               <strong id="metric-annual-left">0</strong>
               <span id="metric-annual-caption"></span>
             </article>
@@ -80,7 +80,7 @@
           <div class="content-grid">
             <section class="panel">
               <div class="panel-heading">
-                <h3>今月の内訳</h3>
+                <h3>選択期間の内訳</h3>
               </div>
               <div id="dashboard-breakdown" class="breakdown"></div>
             </section>
@@ -183,7 +183,14 @@
             <button class="tab-button" data-tab-group="actual" data-scope="excluded" type="button">計算外</button>
           </div>
           <p id="actual-period-note" class="panel-caption"></p>
-          <div class="table-wrap">
+          <div id="annual-actual-matrix" class="table-wrap annual-matrix-wrap" hidden>
+            <table class="data-table annual-matrix-table">
+              <thead><tr id="annual-matrix-heading"></tr></thead>
+              <tbody id="annual-matrix-body"></tbody>
+            </table>
+          </div>
+          <p id="annual-custom-note" class="panel-caption" hidden>選択月に追加した予算外の実績</p>
+          <div id="actual-standard-wrap" class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
@@ -306,7 +313,7 @@
                   <th class="sortable-header" data-target="annual" data-field="name">項目</th>
                   <th class="sortable-header" data-target="annual" data-field="budget">年間予算</th>
                   <th class="sortable-header" data-target="annual" data-field="actual">今月実績</th>
-                  <th class="sortable-header" data-target="annual" data-field="annualActual">年間実績</th>
+                  <th id="annual-analysis-actual-heading" class="sortable-header" data-target="annual" data-field="annualActual">年間実績</th>
                   <th class="sortable-header" data-target="annual" data-field="left">残り</th>
                 </tr>
                 </thead>
@@ -645,6 +652,6 @@
       </tr>
     </template>
 
-    <script src="./app.js?v=20260801-11"></script>
+    <script src="./app.js?v=20261204-1"></script>
   </body>
 </html>
