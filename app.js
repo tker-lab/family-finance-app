@@ -120,6 +120,7 @@ const defaultData = {
   activeBudgetScope: "monthly",
   activeActualScope: "monthly",
   periodMode: "single",
+  yearFlowMode: "budget",
   rewardScope: "monthly",
   rewardSettings: structuredClone(defaultRewardSettings),
   rewardIncomeMode: { monthly: "exclude", annual: "exclude" },
@@ -278,6 +279,7 @@ function normalizeState(data) {
     activeBudgetScope: normalizeScope(data.activeBudgetScope || "monthly"),
     activeActualScope: normalizeScope(data.activeActualScope || "monthly"),
     periodMode: data.periodMode === "cumulative" ? "cumulative" : "single",
+    yearFlowMode: data.yearFlowMode === "balance" ? "balance" : "budget",
     rewardScope: data.rewardScope === "annual" ? "annual" : "monthly",
     rewardSettings: normalizeRewardSettings(data.rewardSettings),
     rewardIncomeMode: {
@@ -1783,6 +1785,97 @@ function renderDashboard() {
   renderProgressSections(elements.annualCategoryBars, yearSummary.categories.filter(isCalculatedType), "category", "budget", "actual");
 
   renderMonthlyProgress();
+  renderYearFlow();
+}
+
+function yearFlowRows(year, endMonthIndex, mode) {
+  let cumulative = 0;
+  return monthNames.map((_, monthIndex) => {
+    if (monthIndex > endMonthIndex) return null;
+    const monthly = summarizeMonth(year, monthIndex);
+    const annual = summarizeScopedEntries("annual", year, monthIndex).filter(isCalculatedType);
+    const annualExpenseBudget = getEffectiveRules("annual", year, monthIndex)
+      .filter((rule) => isOutflowType(rule.type))
+      .reduce((sum, rule) => {
+        const budget = Number(rule.budget || 0);
+        if (normalizeAnnualTiming(rule.annualTiming) === "scheduled") {
+          return sum + (normalizeScheduledMonth(rule.scheduledMonth) === monthIndex ? budget : 0);
+        }
+        return sum + Math.round(budget * (monthIndex + 1) / 12) - Math.round(budget * monthIndex / 12);
+      }, 0);
+    const budget = monthly.expenseBudget + annualExpenseBudget;
+    const expense = monthly.expenseActual + annual.filter((item) => isOutflowType(item.type)).reduce((sum, item) => sum + item.actual, 0);
+    const income = monthly.incomeActual + sumByType(annual, "income", "actual");
+    const value = mode === "balance" ? income - expense : budget - expense;
+    cumulative += value;
+    return { monthIndex, budget, expense, income, value, cumulative };
+  });
+}
+
+function renderYearFlow() {
+  const mode = state.yearFlowMode === "balance" ? "balance" : "budget";
+  const rows = yearFlowRows(state.selectedYear, state.selectedMonth, mode);
+  const visibleRows = rows.filter(Boolean);
+  const current = visibleRows[visibleRows.length - 1];
+  const query = (id) => document.querySelector(`#year-flow-${id}`);
+  const signedYen = (value) => `${value > 0 ? "+" : ""}${yen.format(value)}`;
+  const modeLabel = mode === "balance" ? "実際の収支" : "支出予算との差";
+  document.querySelectorAll("[data-year-flow]").forEach((button) => {
+    const active = button.dataset.yearFlow === mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  query("caption").textContent = `${state.selectedYear}年｜棒はその月、折れ線は1月から各月までの累計（同じ金額の軸）`;
+  query("formula").textContent = mode === "balance"
+    ? "実際の収入 − 実際の支出・貯蓄。プラスは黒字、マイナスは赤字です。"
+    : "支出・貯蓄の予算 − 実績。プラスは予算内に収まった金額、マイナスは予算を超えた金額です。";
+  query("month-label").textContent = `${monthNames[state.selectedMonth]}の${modeLabel}`;
+  query("total-label").textContent = `1月〜${monthNames[state.selectedMonth]}の累計`;
+  [["month-value", current.value], ["total-value", current.cumulative]].forEach(([id, value]) => {
+    query(id).textContent = signedYen(value);
+    query(id).className = value < 0 ? "negative" : "positive";
+  });
+
+  const width = 1080, height = 390;
+  const left = 100, right = 24, top = 38, bottom = 52;
+  const plotWidth = width - left - right, plotHeight = height - top - bottom;
+  const values = visibleRows.flatMap((row) => [row.value, row.cumulative]);
+  const min = Math.min(0, ...values), max = Math.max(0, ...values);
+  const rawStep = (max - min || 10000) / 5;
+  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+  const step = [1, 2, 2.5, 5, 10].map((n) => n * magnitude).find((n) => n >= rawStep);
+  const low = min < 0 ? Math.floor(min / step) * step - step : -step;
+  const high = max > 0 ? Math.ceil(max / step) * step + step : step;
+  const y = (value) => top + (high - value) / (high - low) * plotHeight;
+  const x = (index) => left + (index + 0.5) * plotWidth / 12;
+  const axisLabel = (value) => Math.abs(value) >= 10000 ? `${plainNumber.format(value / 10000)}万` : plainNumber.format(value);
+  let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="year-flow-svg-title year-flow-svg-desc"><title id="year-flow-svg-title">${state.selectedYear}年の${modeLabel}</title><desc id="year-flow-svg-desc">1月から12月の横軸。棒は各月の金額、折れ線は1月から各月までの累計です。数値は下の表でも確認できます。</desc>`;
+  svg += `<text x="${left}" y="18" class="year-flow-axis-label">円</text>`;
+  for (let tick = low; tick <= high + step / 2; tick += step) {
+    svg += `<line x1="${left}" x2="${width - right}" y1="${y(tick)}" y2="${y(tick)}" class="${tick === 0 ? "year-flow-zero" : "year-flow-grid"}"/><text x="${left - 12}" y="${y(tick) + 4}" text-anchor="end" class="year-flow-axis-label">${axisLabel(tick)}</text>`;
+  }
+  rows.forEach((row, index) => {
+    const center = x(index);
+    svg += `<text x="${center}" y="${height - 24}" text-anchor="middle" class="year-flow-axis-label">${monthNames[index]}</text>`;
+    if (!row) {
+      svg += `<text x="${center}" y="${y(0) - 8}" text-anchor="middle" class="year-flow-future">—</text>`;
+      return;
+    }
+    svg += `<rect x="${center - 17}" y="${Math.min(y(0), y(row.value))}" width="34" height="${Math.max(Math.abs(y(row.value) - y(0)), 1)}" rx="3" class="${row.value < 0 ? "year-flow-negative-bar" : "year-flow-positive-bar"}"><title>${monthNames[index]}：${signedYen(row.value)}</title></rect>`;
+  });
+  svg += `<polyline points="${visibleRows.map((row) => `${x(row.monthIndex)},${y(row.cumulative)}`).join(" ")}" class="year-flow-cumulative"/>`;
+  visibleRows.forEach((row) => {
+    svg += `<circle cx="${x(row.monthIndex)}" cy="${y(row.cumulative)}" r="5" class="year-flow-dot"><title>1月〜${monthNames[row.monthIndex]}の累計：${signedYen(row.cumulative)}</title></circle>`;
+  });
+  visibleRows.forEach((row) => {
+    svg += `<text x="${x(row.monthIndex)}" y="${y(row.value) + (row.value < 0 ? 18 : -10)}" text-anchor="middle" class="year-flow-value-label">${row.value > 0 ? "+" : ""}${plainNumber.format(row.value)}</text>`;
+  });
+  svg += "</svg>";
+  query("chart").innerHTML = svg;
+  query("table-month").textContent = modeLabel;
+  query("table").innerHTML = rows.map((row, index) => row
+    ? `<tr><th scope="row">${monthNames[index]}</th><td>${yen.format(row.budget)}</td><td>${yen.format(row.expense)}</td><td>${yen.format(row.income)}</td><td class="${row.value < 0 ? "negative" : "positive"}">${signedYen(row.value)}</td><td class="${row.cumulative < 0 ? "negative" : "positive"}">${signedYen(row.cumulative)}</td></tr>`
+    : `<tr><th scope="row">${monthNames[index]}</th><td colspan="5">選択月より後</td></tr>`).join("");
 }
 
 function renderMonthlyProgress() {
@@ -3691,6 +3784,14 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest(".nav-button");
   if (!button?.dataset.view) return;
   activateView(button.dataset.view);
+});
+
+document.querySelectorAll("[data-year-flow]").forEach((button) => {
+  button.addEventListener("click", () => {
+    state.yearFlowMode = button.dataset.yearFlow === "balance" ? "balance" : "budget";
+    saveState();
+    renderYearFlow();
+  });
 });
 
 elements.yearSelect.addEventListener("change", (event) => {
