@@ -348,6 +348,76 @@ body.excluded-mode #period-mode-select {
   margin-top: 18px;
 }
 
+.year-flow-panel {
+  margin-top: 18px;
+}
+
+.year-flow-toggle,
+.year-flow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.year-flow-toggle .tab-button {
+  white-space: nowrap;
+}
+
+.year-flow-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 40px;
+  margin: 18px 0;
+}
+
+.year-flow-summary > div {
+  display: grid;
+  gap: 6px;
+}
+
+.year-flow-summary span,
+.year-flow-legend {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.year-flow-summary strong {
+  font-size: 26px;
+}
+
+.year-flow-positive-key { color: #2f7dbd; }
+.year-flow-negative-key { color: var(--danger); }
+.year-flow-line-key { color: #875c14; }
+
+.year-flow-chart {
+  overflow-x: auto;
+  margin: 8px 0 12px;
+}
+
+.year-flow-chart svg {
+  display: block;
+  width: 100%;
+  min-width: 900px;
+}
+
+.year-flow-axis-label,
+.year-flow-future {
+  font-family: inherit;
+  font-size: 13px;
+  fill: var(--muted);
+}
+
+.year-flow-grid { stroke: var(--line); stroke-width: 1; }
+.year-flow-value-label { font-size: 11px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.year-flow-zero { stroke: #738078; stroke-width: 1.5; }
+.year-flow-positive-bar { fill: #2f7dbd; }
+.year-flow-negative-bar { fill: var(--danger); }
+.year-flow-cumulative { fill: none; stroke: #875c14; stroke-width: 3; stroke-linejoin: round; }
+.year-flow-dot { fill: #fff; stroke: #875c14; stroke-width: 3; }
+.year-flow-details { margin-top: 16px; }
+.year-flow-details summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.year-flow-details .table-wrap { margin-top: 12px; }
+
 .chart-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
