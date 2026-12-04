@@ -1305,6 +1305,7 @@ function renderAnnualActualMatrix() {
   let budgetTotal = 0;
   let throughTotal = 0;
   let yearTotal = 0;
+  let spendingLeft = 0;
   rules.forEach((rule) => {
     const row = elements.annualMatrixBody.insertRow();
     const budget = Number(rule.budget || 0);
@@ -1318,6 +1319,7 @@ function renderAnnualActualMatrix() {
     budgetTotal += signedAmount(rule, "budget");
     throughTotal += typeSign(rule.type) * through;
     yearTotal += typeSign(rule.type) * total;
+    spendingLeft += -typeSign(rule.type) * (budget - through);
     [typeLabels[rule.type], rule.category, rule.name, yen.format(budget)].forEach((value) => {
       const cell = row.insertCell();
       cell.textContent = value;
@@ -1345,10 +1347,14 @@ function renderAnnualActualMatrix() {
   });
   const totalRow = elements.annualMatrixBody.insertRow();
   totalRow.className = "total-row";
-  ["収支合計", "", "", budgetTotal, ...monthTotals, throughTotal, yearTotal, "—"].forEach((value, index) => {
+  ["収支合計", "", "", budgetTotal, ...monthTotals, throughTotal, yearTotal, spendingLeft].forEach((value, index) => {
     const cell = totalRow.insertCell();
     cell.textContent = typeof value === "number" ? yen.format(value) : value;
     if (index === state.selectedMonth + 4) cell.classList.add("selected-month-column");
+    if (index === 18) {
+      cell.classList.add("spending-left-total", value < 0 ? "negative" : "positive");
+      cell.title = value < 0 ? "年間予算を超過しています" : "あと支出できる額";
+    }
   });
 }
 
@@ -1776,6 +1782,8 @@ function renderMonthlyProgress() {
       rows.push(item);
     });
   }
+  rows.push(...summarizeYear(state.selectedYear).categories);
+  rows.push(...annualActualPeriodItems(state.selectedYear, state.selectedMonth).filter((item) => item.userAdded));
   renderProgressSections(elements.monthlyProgressBars, rows.filter(isCalculatedType), axis, "budget", "actual");
 }
 

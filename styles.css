@@ -582,6 +582,16 @@ h3 {
   font-weight: 700;
 }
 
+.annual-matrix-table .spending-left-total {
+  background: #e1eee8;
+  font-weight: 800;
+}
+
+.annual-matrix-table .spending-left-total.negative {
+  background: #fde9e6;
+  color: var(--danger);
+}
+
 @media (min-width: 900px) {
   .annual-matrix-table th:nth-child(1),
   .annual-matrix-table td:nth-child(1) {
